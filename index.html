@@ -49,6 +49,18 @@ button.active-mode{background:#ff9d00;color:#000}
 #installBtn{display:none;width:100%;margin-top:10px;background:#25D366;color:#000}
 .row-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .btn-link{background:none;color:#ff9d00;padding:4px 8px;font-size:12px;font-weight:700}
+.simulator{margin-top:14px;padding-top:14px;border-top:1px solid #232f63}
+.simulator-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.simulator-controls{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:10px}
+.fret-picker{width:110px}
+.fret-picker input{width:100%}
+.string-controls{display:grid;grid-template-columns:repeat(6,minmax(48px,1fr));gap:8px;margin-top:12px}
+.string-btn{height:48px;border-radius:12px;border:1px solid #ffb43a;background:#232c5a;color:#fff;font-size:16px}
+.string-btn.playing{background:#ff9d00;color:#000;box-shadow:0 0 18px rgba(255,157,0,.7);transform:scale(.96)}
+.strum-controls{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.preset-controls{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}
+.fret-cell.simulable{cursor:pointer}
+.fret-cell.simulable:hover{background:rgba(255,255,255,.12)}
 </style>
 </head>
 <body>
@@ -103,6 +115,36 @@ button.active-mode{background:#ff9d00;color:#000}
     <button type="button" class="sec" id="loopBtn" onclick="toggleLoop()">🔁 LOOP: OFF</button>
   </div>
   <div class="small" id="speedLabel">Velocidade: 1x • Intervalo: 600ms/nota</div>
+
+  <div class="simulator" id="guitarSimulator">
+    <div class="simulator-head">
+      <h3>🎸 Simulador de guitarra</h3>
+      <button type="button" class="sec" id="simulatorBtn" onclick="toggleSimulator()">Ativar</button>
+    </div>
+    <div class="simulator-controls">
+      <div class="fret-picker">
+        <label for="simulatorFret">Casa selecionada</label>
+        <input id="simulatorFret" type="number" min="0" max="22" value="0" oninput="setSimulatorFret(this.value)">
+      </div>
+      <div class="small" id="simulatorStatus" style="margin:0">Clique em uma casa ou toque uma corda</div>
+    </div>
+    <div class="string-controls">
+      <button type="button" class="string-btn" data-string="0" onclick="playVirtualString(0)">e</button>
+      <button type="button" class="string-btn" data-string="1" onclick="playVirtualString(1)">B</button>
+      <button type="button" class="string-btn" data-string="2" onclick="playVirtualString(2)">G</button>
+      <button type="button" class="string-btn" data-string="3" onclick="playVirtualString(3)">D</button>
+      <button type="button" class="string-btn" data-string="4" onclick="playVirtualString(4)">A</button>
+      <button type="button" class="string-btn" data-string="5" onclick="playVirtualString(5)">E</button>
+    </div>
+    <div class="strum-controls">
+      <button type="button" class="sec" onclick="strum(false)">↘ RASGAR ↓</button>
+      <button type="button" class="sec" onclick="strum(true)">↗ RASGAR ↑</button>
+    </div>
+    <div class="preset-controls">
+      <button type="button" class="btn-link" onclick="playChord('Em')">Tocar Em</button>
+      <button type="button" class="btn-link" onclick="playChord('Am')">Tocar Am</button>
+    </div>
+  </div>
 </div>
 
 <div class="card">
@@ -166,6 +208,8 @@ let speed = 1;
 let bpm = 100;
 let loop = false;
 let audioCtx = null;
+let simulatorEnabled = false;
+let simulatorFret = 0;
 
 function loadSolos() {
   try {
@@ -239,9 +283,11 @@ function buildFret() {
     for (let f = 0; f <= FRET_COUNT; f++) {
       const cell = document.createElement('div');
       cell.className = 'fret-cell';
+      cell.classList.add('simulable');
       if (f === 0) cell.classList.add('nut');
       if (MARKED_FRETS.has(f) && (si === 2 || si === 3)) cell.classList.add('inlay');
       cell.id = `cell-${si}-${f}`;
+      cell.addEventListener('click', () => selectAndPlayFret(si, f));
 
       const scaleDot = document.createElement('div');
       scaleDot.className = 'scale-dot';
@@ -348,6 +394,64 @@ function playTone(freq) {
 
 function freqOf(strIdx, fret) {
   return OPEN_FREQ[strIdx] * Math.pow(2, fret / 12);
+}
+
+function toggleSimulator() {
+  simulatorEnabled = !simulatorEnabled;
+  const btn = document.getElementById('simulatorBtn');
+  btn.textContent = simulatorEnabled ? 'Desativar' : 'Ativar';
+  btn.classList.toggle('active-mode', simulatorEnabled);
+  document.getElementById('simulatorStatus').textContent =
+    simulatorEnabled ? 'Simulador ativo - toque no braço ou nas cordas' : 'Clique em uma casa ou toque uma corda';
+}
+
+function setSimulatorFret(value) {
+  const fret = parseInt(value, 10);
+  simulatorFret = Number.isNaN(fret) ? 0 : Math.max(0, Math.min(FRET_COUNT, fret));
+  document.getElementById('simulatorFret').value = simulatorFret;
+}
+
+function selectAndPlayFret(strIdx, fret) {
+  if (!simulatorEnabled) toggleSimulator();
+  setSimulatorFret(fret);
+  playVirtualString(strIdx, fret);
+}
+
+function playVirtualString(strIdx, fret = simulatorFret) {
+  if (!simulatorEnabled) toggleSimulator();
+  const parsedFret = Math.max(0, Math.min(FRET_COUNT, parseInt(fret, 10) || 0));
+  playTone(freqOf(strIdx, parsedFret));
+
+  document.querySelectorAll('.string-btn').forEach(btn => btn.classList.remove('playing'));
+  const stringBtn = document.querySelector(`.string-btn[data-string="${strIdx}"]`);
+  if (stringBtn) {
+    stringBtn.classList.add('playing');
+    setTimeout(() => stringBtn.classList.remove('playing'), 140);
+  }
+
+  document.getElementById('simulatorStatus').textContent =
+    `Corda ${STRINGS[strIdx]} • Casa ${parsedFret} • ${freqOf(strIdx, parsedFret).toFixed(1)} Hz`;
+}
+
+function strum(reverse = false) {
+  if (!simulatorEnabled) toggleSimulator();
+  const order = reverse ? [0, 1, 2, 3, 4, 5] : [5, 4, 3, 2, 1, 0];
+  order.forEach((strIdx, i) => {
+    setTimeout(() => playVirtualString(strIdx, simulatorFret), i * 55);
+  });
+}
+
+function playChord(chord) {
+  if (!simulatorEnabled) toggleSimulator();
+  const shapes = {
+    Em: [0, 0, 0, 2, 2, 0],
+    Am: [0, 1, 2, 2, 0, 0]
+  };
+  const frets = shapes[chord];
+  frets.forEach((fret, strIdx) => {
+    setTimeout(() => playVirtualString(strIdx, fret), strIdx * 55);
+  });
+  document.getElementById('simulatorStatus').textContent = `Acorde ${chord}`;
 }
 
 function clearDots() {

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solo Trainer</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0f24">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+body{background:#0a0f24;color:#fff;padding:16px;padding-bottom:48px;max-width:960px;margin:0 auto}
+header{text-align:center;margin-bottom:14px}
+header p{opacity:.75;font-size:14px;margin-top:4px}
+.card{background:#131a3a;border:1px solid #232f63;border-radius:16px;padding:16px;margin-bottom:14px}
+select,input,textarea{width:100%;background:#0a0f24;color:#fff;border:1px solid #2a3566;border-radius:10px;padding:10px 12px;margin-top:6px;font-size:14px}
+select:focus,input:focus,textarea:focus{outline:none;border-color:#ff9d00}
+button{background:#ff9d00;color:#000;border:0;padding:10px 16px;border-radius:999px;font-weight:800;cursor:pointer;transition:transform .1s,opacity .2s}
+button:active{transform:scale(.97)}
+button.sec{background:#222c5e;color:#fff}
+button.active-mode{background:#ff9d00;color:#000}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+.mini-box{background:#0a0f24;border:1px solid #1f2a56;border-radius:12px;padding:10px 12px}
+.mini-box label{font-size:12px;opacity:.85;font-weight:700;display:block}
+.mini-box select,.mini-box input[type="range"]{margin-top:8px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.tab-box{background:#0a0f24;border:1px solid #1f2a56;border-radius:12px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;min-height:74px;max-height:130px;overflow-y:auto;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;margin-top:10px}
+.tab-token{padding:4px 8px;border-radius:6px;background:#151e42;color:#cbd5ff;border:1px solid transparent}
+.tab-token.now{background:#ff9d00;color:#000;font-weight:800;box-shadow:0 0 12px rgba(255,157,0,.6)}
+.tab-token.done{opacity:.45}
+.fret-scroll{overflow-x:auto;margin-top:12px;border-radius:12px}
+.fretboard{background:linear-gradient(180deg,#e0a352 0%,#c78534 100%);border-radius:12px;padding:12px 8px;min-width:780px;position:relative}
+.fret-markers{display:flex;padding-left:34px;margin-bottom:4px}
+.fret-markers div{flex:1;text-align:center;font-size:11px;font-weight:700;color:rgba(0,0,0,.65)}
+.fret-row{display:flex;height:30px;border-bottom:1px solid rgba(0,0,0,.28);align-items:center}
+.fret-row:last-child{border-bottom:0}
+.fret-row .str-label{width:34px;flex-shrink:0;font-size:12px;font-weight:800;color:#111}
+.fret-cell{flex:1;height:100%;border-right:2px solid #7d4e12;position:relative;display:flex;align-items:center;justify-content:center}
+.fret-cell.nut{border-right:4px solid #222;background:rgba(255,255,255,.12)}
+.fret-cell.inlay::after{content:"";width:8px;height:8px;border-radius:50%;background:rgba(0,0,0,.18);pointer-events:none}
+.scale-dot{position:absolute;z-index:1;width:16px;height:16px;background:rgba(37,99,235,.55);border:1px solid rgba(255,255,255,.65);border-radius:50%;display:none}
+.scale-dot.on{display:block}
+.dot{position:relative;z-index:2;width:24px;height:24px;background:#fff;color:#000;font-size:11px;font-weight:900;border-radius:50%;box-shadow:0 0 14px #fff;display:none;align-items:center;justify-content:center}
+.dot.on{display:flex}
+.note-now{text-align:center;margin-top:10px;font-weight:800;color:#ffcc70;font-size:15px}
+.progress{height:7px;background:#222c5e;border-radius:99px;margin-top:10px;overflow:hidden}
+.progress i{display:block;height:100%;background:#ff9d00;width:0%;transition:width .15s linear}
+.small{font-size:12px;opacity:.75;text-align:center;margin-top:8px}
+#installBtn{display:none;width:100%;margin-top:10px;background:#25D366;color:#000}
+.row-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn-link{background:none;color:#ff9d00;padding:4px 8px;font-size:12px;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎸 SOLO TRAINER</h1>
+  <p>Tablatura sincronizada + braço acendendo em tempo real</p>
+  <button id="installBtn">📲 INSTALAR APP</button>
+</header>
+
+<div class="card">
+  <label for="songSelect">🎵 Escolha o solo:</label>
+  <select id="songSelect"></select>
+
+  <div class="row-actions">
+    <div id="songInfo" style="font-weight:700"></div>
+    <div>
+      <button type="button" class="btn-link" onclick="restoreDefaults()">↺ Restaurar solos</button>
+      <button type="button" class="btn-link" onclick="deleteCurrentSolo()">🗑 Excluir</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="mini-box">
+      <label for="bpmRange">🥁 Andamento: <span id="bpmValue">100</span> BPM</label>
+      <input id="bpmRange" type="range" min="40" max="200" step="2" value="100" oninput="setBpm(this.value)">
+    </div>
+    <div class="mini-box">
+      <label for="scaleSelect">🎼 Guia de escala no braço:</label>
+      <select id="scaleSelect" onchange="renderScale()">
+        <option value="none">Nenhuma</option>
+        <option value="Am">Lá Menor Pentatônica (Am)</option>
+        <option value="Em">Mi Menor Pentatônica (Em)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="tab-box" id="tabBox"></div>
+
+  <div class="fret-scroll">
+    <div class="fretboard" id="fretboard"></div>
+  </div>
+
+  <div class="note-now" id="noteNow">Aperte PLAY para começar</div>
+  <div class="progress"><i id="bar"></i></div>
+
+  <div class="controls">
+    <button type="button" onclick="play()">▶ PLAY</button>
+    <button type="button" class="sec" onclick="stop()">⏹ PARAR</button>
+    <button type="button" class="sec" id="spd05" onclick="setSpeed(0.5)">0.5x</button>
+    <button type="button" class="sec" id="spd075" onclick="setSpeed(0.75)">0.75x</button>
+    <button type="button" class="sec active-mode" id="spd1" onclick="setSpeed(1)">1x</button>
+    <button type="button" class="sec" id="loopBtn" onclick="toggleLoop()">🔁 LOOP: OFF</button>
+  </div>
+  <div class="small" id="speedLabel">Velocidade: 1x • Intervalo: 600ms/nota</div>
+</div>
+
+<div class="card">
+  <h3>➕ Adicionar novo solo</h3>
+  <input id="newName" placeholder="Nome do solo (ex: Stairway to Heaven)">
+  <input id="newArtist" placeholder="Artista">
+  <textarea id="newNotes" rows="3" placeholder="Formato: Corda-Casa separadas por vírgula. Ex: B-12, G-14, B-12, G-14"></textarea>
+  <button type="button" onclick="addSolo()" style="margin-top:10px;width:100%">Salvar novo solo</button>
+</div>
+
+<script>
+const STRINGS = ['e', 'B', 'G', 'D', 'A', 'E'];
+const FRET_COUNT = 22;
+const MARKED_FRETS = new Set([3, 5, 7, 9, 12, 15, 17, 19, 21]);
+const OPEN_FREQ = [329.63, 246.94, 196.00, 146.83, 110.00, 82.41];
+const OPEN_SEMITONE = [4, 11, 7, 2, 9, 4];
+
+const SCALES = {
+  Am: { root: 9, intervals: [0, 3, 5, 7, 10] },
+  Em: { root: 4, intervals: [0, 3, 5, 7, 10] }
+};
+
+const DEFAULT_SOLOS = [
+  {
+    name: "Time (solo)",
+    artist: "Pink Floyd",
+    notes: "e-12, e-14, e-15, e-14, e-12, B-15, B-12, G-14, G-12, G-14, D-14, G-12, G-14, B-12, B-15, e-12, e-15, e-17, e-15, e-14, e-12, B-15, B-14, B-12, G-14, G-12, D-14, G-12, G-14, B-12, B-13, B-15, e-12, B-15, B-13, B-12, G-14, G-12, G-11, G-12, G-14, B-12, B-14, B-15, e-14, e-12, B-15, B-12, G-14, D-14, G-12"
+  },
+  {
+    name: "Comfortably Numb (final solo)",
+    artist: "Pink Floyd",
+    notes: "B-12, B-14, B-14, B-14, B-12, G-14, B-12, G-14, B-15, G-14, B-12, B-14, B-12, G-11, B-10, B-12, B-10, B-12, G-11, B-9, G-9, G-11, B-12, B-14, G-14"
+  },
+  {
+    name: "Smoke on the Water (riff)",
+    artist: "Deep Purple",
+    notes: "D-0, G-0, G-3, D-0, G-0, G-5, G-3, D-0, G-0, G-3, G-0, D-0"
+  },
+  {
+    name: "Seven Nation Army (riff)",
+    artist: "The White Stripes",
+    notes: "A-7, A-10, A-7, A-5, A-3, A-2, A-0"
+  },
+  {
+    name: "Enter Sandman (intro riff)",
+    artist: "Metallica",
+    notes: "E-0, A-7, D-6, E-0, A-7, D-6, E-0, A-7"
+  },
+  {
+    name: "Exemplo Fácil - Treino",
+    artist: "Você",
+    notes: "e-12, e-15, e-12, B-15, B-13, B-12, G-14, G-12"
+  }
+];
+
+let solos = loadSolos();
+let current = 0;
+let idx = 0;
+let timer = null;
+let speed = 1;
+let bpm = 100;
+let loop = false;
+let audioCtx = null;
+
+function loadSolos() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('solos'));
+    if (Array.isArray(saved) && saved.length > 0) {
+      const existingNames = new Set(saved.map(s => `${s.artist}::${s.name}`));
+      const merged = [...saved];
+      DEFAULT_SOLOS.forEach(def => {
+        if (!existingNames.has(`${def.artist}::${def.name}`)) {
+          merged.push({ ...def });
+        }
+      });
+      return merged;
+    }
+  } catch (_) {}
+  return DEFAULT_SOLOS.map(s => ({ ...s }));
+}
+
+function saveSolos() {
+  localStorage.setItem('solos', JSON.stringify(solos));
+}
+
+function restoreDefaults() {
+  if (!confirm('Restaurar a lista padrão de solos?')) return;
+  solos = DEFAULT_SOLOS.map(s => ({ ...s }));
+  saveSolos();
+  current = 0;
+  stop();
+  renderSongs();
+}
+
+function getNotesList() {
+  return solos[current].notes.split(',').map(x => x.trim()).filter(Boolean);
+}
+
+function resolveStringIndex(rawStr) {
+  if (!rawStr) return -1;
+  const trimmed = rawStr.trim();
+  if (trimmed === 'e') return 0;
+  const idxMap = { E: 5, B: 1, G: 2, D: 3, A: 4 };
+  return idxMap[trimmed.toUpperCase()] ?? -1;
+}
+
+function parseNoteToken(token) {
+  const parts = token.split('-');
+  if (parts.length < 2) return null;
+  const strIdx = resolveStringIndex(parts[0]);
+  const fret = parseInt(parts[1], 10);
+  if (strIdx < 0 || Number.isNaN(fret) || fret < 0 || fret > FRET_COUNT) return null;
+  return { strIdx, fret, label: STRINGS[strIdx] };
+}
+
+function buildFret() {
+  const el = document.getElementById('fretboard');
+  el.innerHTML = '';
+
+  const markersRow = document.createElement('div');
+  markersRow.className = 'fret-markers';
+  for (let f = 0; f <= FRET_COUNT; f++) {
+    const m = document.createElement('div');
+    m.textContent = f === 0 ? '0' : (MARKED_FRETS.has(f) ? f : '');
+    markersRow.appendChild(m);
+  }
+  el.appendChild(markersRow);
+
+  STRINGS.forEach((s, si) => {
+    const row = document.createElement('div');
+    row.className = 'fret-row';
+    row.innerHTML = `<span class="str-label">${s}</span>`;
+
+    for (let f = 0; f <= FRET_COUNT; f++) {
+      const cell = document.createElement('div');
+      cell.className = 'fret-cell';
+      if (f === 0) cell.classList.add('nut');
+      if (MARKED_FRETS.has(f) && (si === 2 || si === 3)) cell.classList.add('inlay');
+      cell.id = `cell-${si}-${f}`;
+
+      const scaleDot = document.createElement('div');
+      scaleDot.className = 'scale-dot';
+      cell.appendChild(scaleDot);
+
+      const dot = document.createElement('div');
+      dot.className = 'dot';
+      dot.textContent = f;
+      cell.appendChild(dot);
+
+      row.appendChild(cell);
+    }
+    el.appendChild(row);
+  });
+
+  renderScale();
+}
+
+function renderScale() {
+  const scaleKey = document.getElementById('scaleSelect').value;
+  document.querySelectorAll('.scale-dot').forEach(d => d.classList.remove('on'));
+  if (scaleKey === 'none' || !SCALES[scaleKey]) return;
+
+  const { root, intervals } = SCALES[scaleKey];
+  const allowed = new Set(intervals.map(iv => (root + iv) % 12));
+
+  STRINGS.forEach((_, si) => {
+    for (let f = 0; f <= FRET_COUNT; f++) {
+      const pitchClass = (OPEN_SEMITONE[si] + f) % 12;
+      if (allowed.has(pitchClass)) {
+        const cell = document.getElementById(`cell-${si}-${f}`);
+        if (cell) cell.querySelector('.scale-dot').classList.add('on');
+      }
+    }
+  });
+}
+
+function renderTabBox(activeIndex = -1) {
+  const notes = getNotesList();
+  const tabBox = document.getElementById('tabBox');
+  tabBox.innerHTML = '';
+
+  notes.forEach((n, i) => {
+    const span = document.createElement('span');
+    span.className = 'tab-token';
+    if (i === activeIndex) span.classList.add('now');
+    else if (activeIndex >= 0 && i < activeIndex) span.classList.add('done');
+    span.textContent = n;
+    span.id = `tab-n-${i}`;
+    tabBox.appendChild(span);
+  });
+
+  if (activeIndex >= 0) {
+    const activeEl = document.getElementById(`tab-n-${activeIndex}`);
+    if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+function renderSongs() {
+  if (current >= solos.length) current = 0;
+  const sel = document.getElementById('songSelect');
+  sel.innerHTML = '';
+  solos.forEach((s, i) => {
+    const o = document.createElement('option');
+    o.value = i;
+    o.textContent = `${s.artist} - ${s.name}`;
+    sel.appendChild(o);
+  });
+  sel.value = current;
+
+  const notes = getNotesList();
+  document.getElementById('songInfo').textContent =
+    `${solos[current].artist} - ${solos[current].name} (${notes.length} notas)`;
+  renderTabBox(-1);
+}
+
+function playTone(freq) {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const filter = audioCtx.createBiquadFilter();
+  const gain = audioCtx.createGain();
+
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, now);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(Math.min(freq * 4.5, 4200), now);
+  filter.Q.setValueAtTime(2.2, now);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(now);
+  osc.stop(now + 0.65);
+}
+
+function freqOf(strIdx, fret) {
+  return OPEN_FREQ[strIdx] * Math.pow(2, fret / 12);
+}
+
+function clearDots() {
+  document.querySelectorAll('.dot.on').forEach(d => d.classList.remove('on'));
+}
+
+function getIntervalMs() {
+  return Math.round((60000 / bpm) / speed);
+}
+
+function updateSpeedLabel() {
+  document.getElementById('speedLabel').textContent =
+    `Velocidade: ${speed}x • Intervalo: ${getIntervalMs()}ms/nota`;
+}
+
+function step() {
+  const notes = getNotesList();
+  if (!notes.length) {
+    stop(true);
+    document.getElementById('noteNow').textContent = 'Nenhuma nota válida neste solo.';
+    return;
+  }
+
+  if (idx >= notes.length) {
+    if (loop) {
+      idx = 0;
+    } else {
+      stop(true);
+      document.getElementById('bar').style.width = '100%';
+      document.getElementById('noteNow').textContent = '✅ Solo finalizado!';
+      return;
+    }
+  }
+
+  const parsed = parseNoteToken(notes[idx]);
+  clearDots();
+  renderTabBox(idx);
+
+  if (parsed) {
+    const cell = document.getElementById(`cell-${parsed.strIdx}-${parsed.fret}`);
+    if (cell) cell.querySelector('.dot').classList.add('on');
+    document.getElementById('noteNow').textContent =
+      `Corda ${parsed.label} • Casa ${parsed.fret} • Nota ${idx + 1}/${notes.length}`;
+    playTone(freqOf(parsed.strIdx, parsed.fret));
+  } else {
+    document.getElementById('noteNow').textContent =
+      `Nota inválida "${notes[idx]}" • ${idx + 1}/${notes.length}`;
+  }
+
+  document.getElementById('bar').style.width = `${((idx + 1) / notes.length) * 100}%`;
+  idx++;
+}
+
+function startInterval() {
+  if (timer) clearInterval(timer);
+  timer = setInterval(step, getIntervalMs());
+}
+
+function play() {
+  stop(true);
+  idx = 0;
+  step();
+  startInterval();
+}
+
+function stop(keep = false) {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  if (!keep) {
+    idx = 0;
+    clearDots();
+    renderTabBox(-1);
+    document.getElementById('bar').style.width = '0%';
+    document.getElementById('noteNow').textContent = 'Parado';
+  }
+}
+
+function setBpm(val) {
+  bpm = parseInt(val, 10) || 100;
+  document.getElementById('bpmValue').textContent = bpm;
+  updateSpeedLabel();
+  if (timer) startInterval();
+}
+
+function setSpeed(v) {
+  speed = v;
+  updateSpeedLabel();
+  ['05', '075', '1'].forEach(k => {
+    const btn = document.getElementById('spd' + k);
+    btn.classList.toggle('active-mode', parseFloat(btn.textContent) === v);
+  });
+  if (timer) startInterval();
+}
+
+function toggleLoop() {
+  loop = !loop;
+  const btn = document.getElementById('loopBtn');
+  btn.textContent = `🔁 LOOP: ${loop ? 'ON' : 'OFF'}`;
+  btn.classList.toggle('active-mode', loop);
+}
+
+function addSolo() {
+  const name = document.getElementById('newName').value.trim();
+  const artist = document.getElementById('newArtist').value.trim();
+  const notes = document.getElementById('newNotes').value.trim();
+  if (!name || !notes) return alert('Preencha o nome e as notas do solo!');
+
+  solos.push({ name, artist: artist || 'Você', notes });
+  saveSolos();
+  current = solos.length - 1;
+  stop();
+  renderSongs();
+
+  document.getElementById('newName').value = '';
+  document.getElementById('newArtist').value = '';
+  document.getElementById('newNotes').value = '';
+  alert('Solo salvo com sucesso!');
+}
+
+function deleteCurrentSolo() {
+  if (solos.length <= 1) return alert('Mantenha pelo menos um solo na lista.');
+  if (!confirm(`Excluir "${solos[current].name}"?`)) return;
+  solos.splice(current, 1);
+  saveSolos();
+  current = 0;
+  stop();
+  renderSongs();
+}
+
+document.getElementById('songSelect').addEventListener('change', e => {
+  current = parseInt(e.target.value, 10);
+  stop();
+  renderSongs();
+});
+
+buildFret();
+renderSongs();
+updateSpeedLabel();
+
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBtn').style.display = 'block';
+});
+
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('installBtn').style.display = 'none';
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
